@@ -1,0 +1,57 @@
+{
+  "timestamp_utc": "2026-12-10T02:28:37.313925+00:00",
+  "args": {
+    "profile": "auto",
+    "prefix": "formal_v2",
+    "groups": [
+      "kvm_shared",
+      "kvm_pin_same_numa",
+      "kvm_pin_cross_numa",
+      "docker_shared"
+    ],
+    "repetitions": 10,
+    "base_seed": 20261209,
+    "benchmark_duration": 30,
+    "warmup": 5,
+    "contention_duration": 65,
+    "settle": 10,
+    "cooldown": 10,
+    "protocol": "cpu_fixed_v2",
+    "resume": true,
+    "smoke": false
+  },
+  "topology": {
+    "profile": "server-homogeneous",
+    "num_nodes": 2,
+    "nodes": [
+      0,
+      1
+    ],
+    "shared_cpus": [
+      1
+    ],
+    "pin_same_bench": [
+      1
+    ],
+    "pin_same_cont": [
+      2,
+      3
+    ],
+    "pin_cross_bench": [
+      1
+    ],
+    "pin_cross_cont": [
+      27,
+      28
+    ],
+    "emulator_cpus": [
+      22,
+      23
+    ],
+    "mgmt_cpus": [
+      24,
+      25
+    ]
+  },
+  "host_clock_sync": "yes"
+}

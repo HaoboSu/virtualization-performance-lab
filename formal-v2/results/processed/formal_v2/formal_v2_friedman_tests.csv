@@ -1,0 +1,13 @@
+group,metric,n_blocks,chi2_stat,p_value,kendalls_w,status
+kvm_shared,throughput_eps,10,40.0000,0.000000,1.0000,ok
+kvm_shared,p95_latency_ms,10,38.1031,0.000000,0.9526,ok
+kvm_shared,guest_steal_pct,10,37.8400,0.000000,0.9460,ok
+kvm_pin_same_numa,throughput_eps,10,6.7739,0.148332,0.1693,ok
+kvm_pin_same_numa,p95_latency_ms,10,0.0000,1.000000,0.0000,constant
+kvm_pin_same_numa,guest_steal_pct,10,5.6000,0.231078,0.1400,ok
+kvm_pin_cross_numa,throughput_eps,10,31.1111,0.000003,0.7778,ok
+kvm_pin_cross_numa,p95_latency_ms,10,0.0000,1.000000,0.0000,constant
+kvm_pin_cross_numa,guest_steal_pct,10,3.2000,0.524931,0.0800,ok
+docker_shared,throughput_eps,10,38.7200,0.000000,0.9680,ok
+docker_shared,p95_latency_ms,10,38.7337,0.000000,0.9683,ok
+docker_shared,guest_steal_pct,10,0.0000,1.000000,0.0000,constant

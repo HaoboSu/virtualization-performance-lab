@@ -1,0 +1,273 @@
+Script started on 2026-12-10 10:28:37+08:00 [COMMAND="python3 -u ~/formal-v2/scripts/run_formal_v2.py --prefix formal_v2 --resume" TERM="tmux-256color" TTY="/dev/pts/1" COLUMNS="231" LINES="58"]
+=== Detected Topology & Pinning Plan ===
+{
+  "profile": "server-homogeneous",
+  "num_nodes": 2,
+  "nodes": [
+    0,
+    1
+  ],
+  "shared_cpus": [
+    1
+  ],
+  "pin_same_bench": [
+    1
+  ],
+  "pin_same_cont": [
+    2,
+    3
+  ],
+  "pin_cross_bench": [
+    1
+  ],
+  "pin_cross_cont": [
+    27,
+    28
+  ],
+  "emulator_cpus": [
+    22,
+    23
+  ],
+  "mgmt_cpus": [
+    24,
+    25
+  ]
+}
+Wrote  50 trials -> /root/formal-v2/experiments/formal_v2_kvm_shared_schedule.csv (seed=20261209)
+Wrote  50 trials -> /root/formal-v2/experiments/formal_v2_kvm_pin_same_numa_schedule.csv (seed=20261210)
+Wrote  50 trials -> /root/formal-v2/experiments/formal_v2_kvm_pin_cross_numa_schedule.csv (seed=20261211)
+Wrote  50 trials -> /root/formal-v2/experiments/formal_v2_docker_shared_schedule.csv (seed=20261212)
+Wrote 200 total trials -> /root/formal-v2/experiments/formal_v2_master_schedule.csv
+
+================ GROUP: kvm_shared (50 trials) ================
+>>> Starting benchmark-vm...
+>>> benchmark-vm clock synchronized.
+>>> Starting contention-vm...
+>>> contention-vm clock synchronized.
+>>> Configured kvm_shared: benchmark-vm vCPU0=1 (node 0), contention-vm vCPU0-1=1 (node 0), emulator=22,23
+[kvm_shared] Trial 1/50: load=0%, run=1
+[kvm_shared] Trial 2/50: load=75%, run=1
+^[[A^[[A^[[A^[[A^[[A^[[A^[[A^[[A^[[A^[[B^[[B^[[B^[[B^[[B^[[B[kvm_shared] Trial 3/50: load=25%, run=1
+[kvm_shared] Trial 4/50: load=100%, run=1
+[kvm_shared] Trial 5/50: load=50%, run=1
+[kvm_shared] Trial 6/50: load=25%, run=2
+[kvm_shared] Trial 7/50: load=0%, run=2
+[kvm_shared] Trial 8/50: load=75%, run=2
+[kvm_shared] Trial 9/50: load=50%, run=2
+[kvm_shared] Trial 10/50: load=100%, run=2
+[kvm_shared] Trial 11/50: load=75%, run=3
+[kvm_shared] Trial 12/50: load=0%, run=3
+[kvm_shared] Trial 13/50: load=50%, run=3
+[kvm_shared] Trial 14/50: load=100%, run=3
+[kvm_shared] Trial 15/50: load=25%, run=3
+d[kvm_shared] Trial 16/50: load=50%, run=4
+[kvm_shared] Trial 17/50: load=75%, run=4
+[kvm_shared] Trial 18/50: load=0%, run=4
+[kvm_shared] Trial 19/50: load=100%, run=4
+[kvm_shared] Trial 20/50: load=25%, run=4
+[kvm_shared] Trial 21/50: load=100%, run=5
+[kvm_shared] Trial 22/50: load=0%, run=5
+[kvm_shared] Trial 23/50: load=50%, run=5
+[kvm_shared] Trial 24/50: load=75%, run=5
+[kvm_shared] Trial 25/50: load=25%, run=5
+[kvm_shared] Trial 26/50: load=0%, run=6
+[kvm_shared] Trial 27/50: load=100%, run=6
+[kvm_shared] Trial 28/50: load=25%, run=6
+[kvm_shared] Trial 29/50: load=75%, run=6
+[kvm_shared] Trial 30/50: load=50%, run=6
+[kvm_shared] Trial 31/50: load=100%, run=7
+[kvm_shared] Trial 32/50: load=25%, run=7
+[kvm_shared] Trial 33/50: load=0%, run=7
+[kvm_shared] Trial 34/50: load=50%, run=7
+[kvm_shared] Trial 35/50: load=75%, run=7
+[kvm_shared] Trial 36/50: load=100%, run=8
+[kvm_shared] Trial 37/50: load=0%, run=8
+[kvm_shared] Trial 38/50: load=50%, run=8
+[kvm_shared] Trial 39/50: load=75%, run=8
+[kvm_shared] Trial 40/50: load=25%, run=8
+[kvm_shared] Trial 41/50: load=100%, run=9
+[kvm_shared] Trial 42/50: load=50%, run=9
+[kvm_shared] Trial 43/50: load=75%, run=9
+[kvm_shared] Trial 44/50: load=25%, run=9
+[kvm_shared] Trial 45/50: load=0%, run=9
+[kvm_shared] Trial 46/50: load=25%, run=10
+[kvm_shared] Trial 47/50: load=75%, run=10
+[kvm_shared] Trial 48/50: load=50%, run=10
+[kvm_shared] Trial 49/50: load=100%, run=10
+[kvm_shared] Trial 50/50: load=0%, run=10
+
+================ GROUP: kvm_pin_same_numa (50 trials) ================
+>>> Shutting down benchmark-vm...
+>>> Shutting down contention-vm...
+>>> Starting benchmark-vm...
+>>> benchmark-vm clock synchronized.
+>>> Starting contention-vm...
+>>> contention-vm clock synchronized.
+>>> Configured kvm_pin_same_numa: benchmark-vm vCPU0=1 (node 0), contention-vm vCPU0-1=2,3 (node 0), emulator=22,23
+[kvm_pin_same_numa] Trial 1/50: load=0%, run=1
+[kvm_pin_same_numa] Trial 2/50: load=75%, run=1
+[kvm_pin_same_numa] Trial 3/50: load=25%, run=1
+[kvm_pin_same_numa] Trial 4/50: load=50%, run=1
+[kvm_pin_same_numa] Trial 5/50: load=100%, run=1
+[kvm_pin_same_numa] Trial 6/50: load=0%, run=2
+[kvm_pin_same_numa] Trial 7/50: load=50%, run=2
+[kvm_pin_same_numa] Trial 8/50: load=75%, run=2
+[kvm_pin_same_numa] Trial 9/50: load=100%, run=2
+[kvm_pin_same_numa] Trial 10/50: load=25%, run=2
+[kvm_pin_same_numa] Trial 11/50: load=100%, run=3
+[kvm_pin_same_numa] Trial 12/50: load=75%, run=3
+[kvm_pin_same_numa] Trial 13/50: load=25%, run=3
+[kvm_pin_same_numa] Trial 14/50: load=0%, run=3
+[kvm_pin_same_numa] Trial 15/50: load=50%, run=3
+[kvm_pin_same_numa] Trial 16/50: load=100%, run=4
+[kvm_pin_same_numa] Trial 17/50: load=0%, run=4
+[kvm_pin_same_numa] Trial 18/50: load=50%, run=4
+[kvm_pin_same_numa] Trial 19/50: load=75%, run=4
+[kvm_pin_same_numa] Trial 20/50: load=25%, run=4
+[kvm_pin_same_numa] Trial 21/50: load=50%, run=5
+[kvm_pin_same_numa] Trial 22/50: load=25%, run=5
+[kvm_pin_same_numa] Trial 23/50: load=75%, run=5
+[kvm_pin_same_numa] Trial 24/50: load=0%, run=5
+[kvm_pin_same_numa] Trial 25/50: load=100%, run=5
+[kvm_pin_same_numa] Trial 26/50: load=100%, run=6
+[kvm_pin_same_numa] Trial 27/50: load=75%, run=6
+[kvm_pin_same_numa] Trial 28/50: load=25%, run=6
+[kvm_pin_same_numa] Trial 29/50: load=50%, run=6
+[kvm_pin_same_numa] Trial 30/50: load=0%, run=6
+[kvm_pin_same_numa] Trial 31/50: load=100%, run=7
+[kvm_pin_same_numa] Trial 32/50: load=25%, run=7
+[kvm_pin_same_numa] Trial 33/50: load=50%, run=7
+[kvm_pin_same_numa] Trial 34/50: load=75%, run=7
+[kvm_pin_same_numa] Trial 35/50: load=0%, run=7
+[kvm_pin_same_numa] Trial 36/50: load=0%, run=8
+[kvm_pin_same_numa] Trial 37/50: load=100%, run=8
+[kvm_pin_same_numa] Trial 38/50: load=25%, run=8
+[kvm_pin_same_numa] Trial 39/50: load=75%, run=8
+[kvm_pin_same_numa] Trial 40/50: load=50%, run=8
+[kvm_pin_same_numa] Trial 41/50: load=100%, run=9
+[kvm_pin_same_numa] Trial 42/50: load=25%, run=9
+[kvm_pin_same_numa] Trial 43/50: load=0%, run=9
+[kvm_pin_same_numa] Trial 44/50: load=75%, run=9
+[kvm_pin_same_numa] Trial 45/50: load=50%, run=9
+[kvm_pin_same_numa] Trial 46/50: load=100%, run=10
+[kvm_pin_same_numa] Trial 47/50: load=50%, run=10
+[kvm_pin_same_numa] Trial 48/50: load=0%, run=10
+[kvm_pin_same_numa] Trial 49/50: load=25%, run=10
+[kvm_pin_same_numa] Trial 50/50: load=75%, run=10
+
+================ GROUP: kvm_pin_cross_numa (50 trials) ================
+>>> Shutting down benchmark-vm...
+>>> Shutting down contention-vm...
+>>> Starting benchmark-vm...
+>>> benchmark-vm clock synchronized.
+>>> Starting contention-vm...
+>>> contention-vm clock synchronized.
+>>> Configured kvm_pin_cross_numa: benchmark-vm vCPU0=1 (node 0), contention-vm vCPU0-1=27,28 (node 1), emulator=22,23
+[kvm_pin_cross_numa] Trial 1/50: load=50%, run=1
+[kvm_pin_cross_numa] Trial 2/50: load=100%, run=1
+[kvm_pin_cross_numa] Trial 3/50: load=0%, run=1
+[kvm_pin_cross_numa] Trial 4/50: load=25%, run=1
+[kvm_pin_cross_numa] Trial 5/50: load=75%, run=1
+[kvm_pin_cross_numa] Trial 6/50: load=0%, run=2
+[kvm_pin_cross_numa] Trial 7/50: load=25%, run=2
+[kvm_pin_cross_numa] Trial 8/50: load=100%, run=2
+[kvm_pin_cross_numa] Trial 9/50: load=75%, run=2
+[kvm_pin_cross_numa] Trial 10/50: load=50%, run=2
+[kvm_pin_cross_numa] Trial 11/50: load=50%, run=3
+[kvm_pin_cross_numa] Trial 12/50: load=0%, run=3
+[kvm_pin_cross_numa] Trial 13/50: load=75%, run=3
+[kvm_pin_cross_numa] Trial 14/50: load=100%, run=3
+[kvm_pin_cross_numa] Trial 15/50: load=25%, run=3
+[kvm_pin_cross_numa] Trial 16/50: load=0%, run=4
+[kvm_pin_cross_numa] Trial 17/50: load=100%, run=4
+[kvm_pin_cross_numa] Trial 18/50: load=50%, run=4
+[kvm_pin_cross_numa] Trial 19/50: load=25%, run=4
+[kvm_pin_cross_numa] Trial 20/50: load=75%, run=4
+[kvm_pin_cross_numa] Trial 21/50: load=50%, run=5
+[kvm_pin_cross_numa] Trial 22/50: load=0%, run=5
+[kvm_pin_cross_numa] Trial 23/50: load=100%, run=5
+[kvm_pin_cross_numa] Trial 24/50: load=75%, run=5
+[kvm_pin_cross_numa] Trial 25/50: load=25%, run=5
+[kvm_pin_cross_numa] Trial 26/50: load=100%, run=6
+[kvm_pin_cross_numa] Trial 27/50: load=75%, run=6
+[kvm_pin_cross_numa] Trial 28/50: load=25%, run=6
+[kvm_pin_cross_numa] Trial 29/50: load=50%, run=6
+[kvm_pin_cross_numa] Trial 30/50: load=0%, run=6
+[kvm_pin_cross_numa] Trial 31/50: load=75%, run=7
+[kvm_pin_cross_numa] Trial 32/50: load=100%, run=7
+[kvm_pin_cross_numa] Trial 33/50: load=25%, run=7
+[kvm_pin_cross_numa] Trial 34/50: load=0%, run=7
+[kvm_pin_cross_numa] Trial 35/50: load=50%, run=7
+[kvm_pin_cross_numa] Trial 36/50: load=75%, run=8
+[kvm_pin_cross_numa] Trial 37/50: load=0%, run=8
+[kvm_pin_cross_numa] Trial 38/50: load=100%, run=8
+[kvm_pin_cross_numa] Trial 39/50: load=25%, run=8
+[kvm_pin_cross_numa] Trial 40/50: load=50%, run=8
+[kvm_pin_cross_numa] Trial 41/50: load=0%, run=9
+[kvm_pin_cross_numa] Trial 42/50: load=50%, run=9
+[kvm_pin_cross_numa] Trial 43/50: load=75%, run=9
+[kvm_pin_cross_numa] Trial 44/50: load=100%, run=9
+[kvm_pin_cross_numa] Trial 45/50: load=25%, run=9
+[kvm_pin_cross_numa] Trial 46/50: load=0%, run=10
+[kvm_pin_cross_numa] Trial 47/50: load=100%, run=10
+[kvm_pin_cross_numa] Trial 48/50: load=25%, run=10
+[kvm_pin_cross_numa] Trial 49/50: load=50%, run=10
+[kvm_pin_cross_numa] Trial 50/50: load=75%, run=10
+
+================ GROUP: docker_shared (50 trials) ================
+>>> Shutting down benchmark-vm...
+>>> Shutting down contention-vm...
+[docker_shared] Trial 1/50: load=75%, run=1
+[docker_shared] Trial 2/50: load=0%, run=1
+[docker_shared] Trial 3/50: load=25%, run=1
+[docker_shared] Trial 4/50: load=100%, run=1
+[docker_shared] Trial 5/50: load=50%, run=1
+[docker_shared] Trial 6/50: load=100%, run=2
+[docker_shared] Trial 7/50: load=0%, run=2
+[docker_shared] Trial 8/50: load=50%, run=2
+[docker_shared] Trial 9/50: load=75%, run=2
+[docker_shared] Trial 10/50: load=25%, run=2
+[docker_shared] Trial 11/50: load=100%, run=3
+[docker_shared] Trial 12/50: load=50%, run=3
+[docker_shared] Trial 13/50: load=75%, run=3
+[docker_shared] Trial 14/50: load=25%, run=3
+[docker_shared] Trial 15/50: load=0%, run=3
+[docker_shared] Trial 16/50: load=0%, run=4
+[docker_shared] Trial 17/50: load=50%, run=4
+[docker_shared] Trial 18/50: load=100%, run=4
+[docker_shared] Trial 19/50: load=75%, run=4
+[docker_shared] Trial 20/50: load=25%, run=4
+[docker_shared] Trial 21/50: load=75%, run=5
+[docker_shared] Trial 22/50: load=25%, run=5
+[docker_shared] Trial 23/50: load=50%, run=5
+[docker_shared] Trial 24/50: load=0%, run=5
+[docker_shared] Trial 25/50: load=100%, run=5
+[docker_shared] Trial 26/50: load=0%, run=6
+[docker_shared] Trial 27/50: load=50%, run=6
+[docker_shared] Trial 28/50: load=25%, run=6
+[docker_shared] Trial 29/50: load=75%, run=6
+[docker_shared] Trial 30/50: load=100%, run=6
+[docker_shared] Trial 31/50: load=25%, run=7
+[docker_shared] Trial 32/50: load=0%, run=7
+[docker_shared] Trial 33/50: load=75%, run=7
+[docker_shared] Trial 34/50: load=100%, run=7
+[docker_shared] Trial 35/50: load=50%, run=7
+[docker_shared] Trial 36/50: load=50%, run=8
+[docker_shared] Trial 37/50: load=75%, run=8
+[docker_shared] Trial 38/50: load=100%, run=8
+[docker_shared] Trial 39/50: load=25%, run=8
+[docker_shared] Trial 40/50: load=0%, run=8
+[docker_shared] Trial 41/50: load=100%, run=9
+[docker_shared] Trial 42/50: load=50%, run=9
+[docker_shared] Trial 43/50: load=0%, run=9
+[docker_shared] Trial 44/50: load=25%, run=9
+[docker_shared] Trial 45/50: load=75%, run=9
+[docker_shared] Trial 46/50: load=25%, run=10
+[docker_shared] Trial 47/50: load=50%, run=10
+[docker_shared] Trial 48/50: load=75%, run=10
+[docker_shared] Trial 49/50: load=100%, run=10
+[docker_shared] Trial 50/50: load=0%, run=10
+
+=== ALL REQUESTED GROUPS COMPLETED SUCCESSFULLY ===
+
+Script done on 2026-12-10 14:27:47+08:00 [COMMAND_EXIT_CODE="0"]

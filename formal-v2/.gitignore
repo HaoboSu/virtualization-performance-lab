@@ -1,0 +1,20 @@
+# Python bytecode & virtual environments
+__pycache__/
+*.py[cod]
+.venv/
+
+# Raw high-volume telemetry archives (distributed via GitHub Release v2.0-ebmc6-formal)
+*.tar
+*.tar.gz
+results/raw/
+results/contention/
+results/telemetry/
+
+# LaTeX build artifacts
+paper/*.aux
+paper/*.log
+paper/*.out
+paper/*.blg
+paper/*.fls
+paper/*.fdb_latexmk
+paper/*.synctex.gz

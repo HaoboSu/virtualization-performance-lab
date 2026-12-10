@@ -1,0 +1,54 @@
+\begin{thebibliography}{1}
+
+\bibitem{mars2011bubbleup}
+Jason Mars, Lingjia Tang, Robert Hundt, Kevin Skadron, and Mary~Lou Soffa.
+\newblock Bubble-up: Increasing utilization in modern warehouse scale computers
+  via sensible co-locations.
+\newblock In {\em Proceedings of the 44th Annual IEEE/ACM International
+  Symposium on Microarchitecture (MICRO)}, pages 248--259. ACM, 2011.
+
+\bibitem{felter2015updated}
+Wes Felter, Alexandre Ferreira, Ram Rajamony, and Juan Rubio.
+\newblock An updated performance comparison of virtual machines and linux
+  containers.
+\newblock In {\em Proceedings of the IEEE International Symposium on
+  Performance Analysis of Systems and Software (ISPASS)}, pages 171--172. IEEE,
+  2015.
+
+\bibitem{stoica1995eevdf}
+Ion Stoica and Hussein Abdel-Wahab.
+\newblock Earliest eligible virtual deadline first: A flexible and accurate
+  mechanism for proportional share resource allocation.
+\newblock Technical Report TR-95-22, Old Dominion University, 1995.
+
+\bibitem{zijlstra2023eevdf}
+Peter Zijlstra.
+\newblock {sched/eevdf}: Earliest eligible virtual deadline first scheduler.
+\newblock Linux Kernel v6.6+ Merge Documentation, \url{https://kernel.org},
+  2023--2024.
+
+\bibitem{friedman1937use}
+Milton Friedman.
+\newblock The use of ranks to avoid the assumption of normality implicit in the
+  analysis of variance.
+\newblock {\em Journal of the American Statistical Association},
+  32(200):675--701, 1937.
+
+\bibitem{holm1979simple}
+Sture Holm.
+\newblock A simple sequentially rejective multiple test procedure.
+\newblock {\em Scandinavian Journal of Statistics}, 6(2):65--70, 1979.
+
+\bibitem{cliff1993dominance}
+Norman Cliff.
+\newblock Dominance statistics: Ordinal analyses to answer ordinal questions.
+\newblock {\em Psychological Bulletin}, 114(3):494--509, 1993.
+
+\bibitem{lozi2016linux}
+Jean-Pierre Lozi, Baptiste Lepers, Justin Funston, Fabien Gaud, Vivien
+  Qu{\'e}ma, and Alexandra Fedorova.
+\newblock The linux scheduler: A decade of wasted cores.
+\newblock In {\em Proceedings of the 11th European Conference on Computer
+  Systems (EuroSys)}, pages 1--16. ACM, 2016.
+
+\end{thebibliography}
