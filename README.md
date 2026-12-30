@@ -3,7 +3,7 @@
 **Formal-v2 · 200 trials on a dual-socket Intel Xeon server**  
 How does CPU contention from a neighboring workload affect throughput and tail latency in KVM and Docker?
 
-[Report PDF](formal-v2/paper/formal_v2_academic_report.pdf) · [Zenodo preprint](https://doi.org/10.5281/zenodo.25152028) · [Protocol](formal-v2/docs/formal-v2-protocol.md) · [Trial data](formal-v2/results/processed/formal_v2/formal_v2_trials.csv) · [Reproduce the analysis](#reproduce-the-formal-v2-analysis)
+[Revised preprint PDF · 13 December 2026](formal-v2/paper/formal_v2_academic_report.pdf) · [Zenodo preprint](https://doi.org/10.5281/zenodo.25152028) · [Protocol](formal-v2/docs/formal-v2-protocol.md) · [Trial data](formal-v2/results/processed/formal_v2/formal_v2_trials.csv) · [Reproduce the analysis](#reproduce-the-formal-v2-analysis)
 
 **Mean P95 latency peaked at an intermediate load.** In shared Docker, the benchmark completed about 549 events per second at both the 75% and 100% neighbor load targets. Yet mean trial P95 latency was **4.91 ms at 75%** and **3.99 ms at 100%**. Testing only idle and fully busy neighbors would have missed the highest P95 in both Docker and KVM.
 
@@ -29,7 +29,7 @@ Each cell shows the **mean of ten trial-level P95 latencies in milliseconds**. E
 - **Core placement.** All 100 trials with separate KVM cores reported a P95 of 0.92 ms. Moving the neighbor across sockets produced no additional P95 improvement at the benchmark’s reporting precision.
 - **Scope.** The 75% peak was an exploratory finding on this server. A separate [45-trial mobile CPU pilot](formal-v2/results/pilot_5450/rehearsal_v2_n3/rehearsal_v2_n3_summary.csv) showed a different KVM pattern. Both hardware and trial duration changed. The scheduling mechanism remains an open question.
 
-[Full summary with standard deviations](formal-v2/results/processed/formal_v2/formal_v2_summary.csv) · [Host telemetry figure](formal-v2/paper/figures/fig2_formal_v2_vmexits_crossarch.png)
+[Full summary with standard deviations](formal-v2/results/processed/formal_v2/formal_v2_summary.csv) · [VM exits and paired latency differences](formal-v2/paper/figures/fig2_formal_v2_vmexits_crossarch.png)
 
 ### Experimental design
 
@@ -43,7 +43,15 @@ Each of the four configurations ran in ten blocks. Each block contained all five
 
 ### Reproduce the Formal-v2 analysis
 
-Run these commands from the repository root in a fresh Python 3.12 environment. The script reads the committed trial CSV and rewrites the three statistical tables in [the processed results directory](formal-v2/results/processed/formal_v2/). This step requires no virtual machines or raw telemetry downloads.
+To reproduce the **exploratory 75% vs 100% comparison** in section 4.1, run this command from the repository root with Python 3.10 or later. It uses only the standard library and reads the committed CSVs without changing them.
+
+```bash
+python3 formal-v2/scripts/exploratory_p95_analysis.py
+```
+
+The median trial P95 was 21.72% higher for shared KVM and 26.22% higher for shared Docker at 75% relative to full load. The table above reports means. See the [paired results and limitations](formal-v2/README.md#exploratory-comparison) for the exact test, the pilot and the limits of this comparison.
+
+For the original baseline and cross-configuration tests, run these commands from the repository root in a fresh Python 3.12 environment. The script reads the committed trial CSV and rewrites the three statistical tables in [the processed results directory](formal-v2/results/processed/formal_v2/). This step requires no virtual machines or raw telemetry downloads.
 
 ```bash
 python3 -m pip install numpy==1.26.4 scipy==1.13.1

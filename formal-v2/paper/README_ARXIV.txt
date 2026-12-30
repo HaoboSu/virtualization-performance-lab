@@ -1,26 +1,26 @@
-Formal-v2 Bare-Metal Virtualization Isolation Study — LaTeX Source Package
-===========================================================================
+Rebuilding the 13 December 2026 preprint
 
-Contents:
-  main.tex                                   Primary two-column LaTeX manuscript (arXiv / Workshop ready)
-  references.bib                             Complete BibTeX bibliography (8 references)
-  main.bbl                                   Pre-generated bibliography file (required by arXiv compiler)
-  figures/fig1_formal_v2_main_2x2.pdf        Vector Figure 1 (used automatically by pdflatex)
-  figures/fig1_formal_v2_main_2x2.png        300 DPI raster backup of Figure 1
-  figures/fig2_formal_v2_vmexits_crossarch.pdf  Vector Figure 2 (used automatically by pdflatex)
-  figures/fig2_formal_v2_vmexits_crossarch.png  300 DPI raster backup of Figure 2
+The published working copy is formal_v2_academic_report.pdf. Building main.tex
+produces main.pdf and leaves that copy unchanged. Run the following commands
+from formal-v2/paper with a full TeX Live installation.
 
-How to Compile:
-1. Overleaf:
-   Upload this ZIP directly via "New Project -> Upload Project" and compile with pdfLaTeX.
+  pdflatex main.tex
+  bibtex main
+  pdflatex main.tex
+  pdflatex main.tex
 
-2. arXiv Submission (cs.OS / cs.PF):
-   Upload this ZIP directly to arXiv's source upload step. Because `main.bbl` is pre-included
-   and all figures are provided as vector PDFs, arXiv's TeX Live engine compiles `main.tex`
-   cleanly out of the box.
+The source includes references.bib, the generated main.bbl and two vector
+PDFs under figures/. Keep that directory structure when copying the source.
+The PNG previews are for GitHub. LaTeX uses the vector PDFs.
 
-3. Local Command Line (TeX Live / MiKTeX):
-   pdflatex main.tex
-   bibtex main
-   pdflatex main.tex
-   pdflatex main.tex
+Optional figure reproduction
+
+Install matplotlib, numpy and pandas in a separate Python environment. From
+formal-v2/paper, choose a new output directory and run
+
+  python3 plots.py rebuilt-figures
+
+The script reads the committed formal and pilot trial CSVs from ../results/.
+Figure 1 summarizes ten trials per cell. Figure 2 estimates host-wide exits
+from the normalized counter on 104 logical CPUs and shows paired differences.
+The supplied vector PDFs are sufficient to compile the manuscript.

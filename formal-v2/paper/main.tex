@@ -33,87 +33,95 @@
   \small \texttt{haobosu@outlook.com} \quad|\quad \url{https://github.com/HaoboSu/virtualization-performance-lab}
 }
 
-\date{\small Study Identifier: \texttt{formal-v2} \quad$\cdot$\quad December 10, 2026}
 
+\date{\small Preprint \quad$\cdot$\quad Study \code{formal-v2} \quad$\cdot$\quad Revised December 13, 2026}
+\hypersetup{pdfauthor={Haobo Su},pdftitle={Empirical Evaluation of Multi-Tenant CPU Contention, Tail Latency Amplification, and Core Pinning Isolation Across KVM and Docker on Dual-Socket Bare-Metal Hardware},pdfsubject={Systems performance and virtualization}}
+\renewcommand{\dbltopfraction}{.89}
+\renewcommand{\textfraction}{.08}
+\setcounter{dbltopnumber}{3}
+\setlength{\emergencystretch}{1em}
+\raggedbottom
 \begin{document}
-
 \maketitle
-
 \begin{abstract}
-\noindent Noisy-neighbor CPU contention under oversubscription remains a primary driver of P95/P99 tail-latency degradation in multi-tenant cloud environments. Following a local single-socket heterogeneous pilot study (Intel Core Ultra 5 135U) used to calibrate contention domains and telemetry validity, we execute a 200-trial controlled bare-metal evaluation (\code{formal-v2}) on a dual-socket Intel Xeon server (Alibaba Cloud \code{ecs.ebmc6.26xlarge}, 104 vCPU, 192\,GiB RAM, 2 NUMA nodes, Ubuntu 24.04 / Linux 6.8 EEVDF) across four isolation configurations (\code{kvm\_shared}, \code{kvm\_pin\_same\_numa}, \code{kvm\_pin\_cross\_numa}, and \code{docker\_shared}), five neighbor load levels (0\%--100\%), and ten randomized complete blocks. Our findings establish four core results: (1)~under 1-pCPU oversubscription, \code{kvm\_shared} suffers a strictly monotonic 50.10\% median throughput drop (Friedman $\chi^2=40.00$, Kendall's $W=1.000$, $p<10^{-6}$) mirrored by guest \code{\%steal} climbing to 50.07\%; (2)~dedicated same-NUMA core pinning (\code{kvm\_pin\_same\_numa}) completely eliminates contention ($\chi^2=6.77$, $p=0.1483$), locking P95 latency at 0.920\,ms across all 50 trials, while cross-socket pinning (\code{kvm\_pin\_cross\_numa}) yields identical P95 latency (0.920\,ms) with a negligible $-0.04\%$ to $-0.16\%$ throughput delta attributable to cross-NUMA QEMU control-plane traffic; (3)~KVM imposes only 0.60\% compute virtualization overhead at 0\% baseline relative to Docker, yet under shared-core contention Docker degrades \emph{more steeply} at 25\%--50\% load ($-5.3\%$ to $-6.1\%$ throughput, $p_{\mathrm{holm}}=0.00089$), exhibits higher P95 latency at 50\%--75\% load (peaking at 4.910\,ms vs.\ 4.803\,ms, $p_{\mathrm{holm}}\le 0.00011$), and masks contention completely from guest \code{/proc/stat} (\code{\%steal} $=0.00\%$); and (4)~\textbf{75\% intermittent neighbor load induces a significantly higher P95 tail-latency peak than 100\% continuous saturation} ($+21.72\%$ in KVM, Wilcoxon $p=0.0039$; $+26.22\%$ in Docker, $p=0.0027$), driven by high-frequency wakeup preemption under Linux 6.8 EEVDF and independently replicated across two distinct Intel microarchitectures.
+\noindent A CPU benchmark can miss the highest tail latency if it tests only idle and fully loaded neighbors. We measured single-threaded sysbench performance in 200 trials on a dual-socket Xeon server, varying the CPU load target of two neighboring workers from 0\% to 100\%. With one logical CPU shared by the benchmark and the workers, mean KVM throughput fell from 1,088.82 to 543.29 events per second. Both shared KVM and shared Docker recorded their highest mean 95th-percentile event latency (P95) at the 75\% target. In an exploratory comparison, the median trial P95 at 75\% exceeded that at 100\% by 21.72\% in KVM and 26.22\% in Docker. With the KVM workers on separate cores, all 100 trials reported a P95 of 0.92\,ms, whether the workers ran on the same socket or the other socket. A smaller mobile-processor pilot showed a different pattern. These results support testing intermediate load targets on the deployment hardware. The aggregate counters leave the cause of the latency peak unresolved.
 
-\vspace{4pt}
-\noindent\textbf{Keywords:} KVM, Docker, cgroups v2, Noisy Neighbor, Tail Latency, CPU Pinning, NUMA Isolation, Linux EEVDF Scheduler, Bare-Metal Benchmarking.
+\smallskip
+\noindent\textbf{Keywords} \quad KVM, Docker, CPU contention, tail latency, CPU pinning, NUMA, virtualization.
 \end{abstract}
 
-\section{Introduction and Research Questions}
-Multi-tenant cloud providers rely heavily on CPU oversubscription to maximize hardware utilization, exposing latency-sensitive services to severe ``noisy-neighbor'' interference~\cite{mars2011bubbleup,felter2015updated}. While lightweight OS-level containers (Docker / Linux cgroups v2) are frequently assumed to provide lower overhead and stronger responsiveness than hardware-assisted virtual machines (KVM), isolation behavior under intense physical-core contention is governed fundamentally by the host kernel CPU scheduler---specifically the Earliest Eligible Virtual Deadline First (EEVDF) scheduler introduced in Linux 6.6+~\cite{stoica1995eevdf,zijlstra2023eevdf}.
+\section{Introduction}
+At a neighbor load target of 75\%, our Docker benchmark completed 548.92 events per second. At 100\%, it completed 549.35. Those rates would suggest that the two conditions were almost interchangeable. The average trial P95, however, fell from 4.910 to 3.992\,ms. The distinction matters for anyone using throughput to select a stress test for a latency-sensitive workload.
 
-To rigorously disentangle virtualization-layer overhead, host scheduler preemption, and hardware cache/NUMA interference without nested-virtualization artifacts or external cloud-tenant noise, we conduct a pre-registered bare-metal empirical study (\code{formal-v2}) answering four research questions:
-\begin{itemize}
-  \item \textbf{RQ1 (Shared-Core Degradation):} How severely does progressive neighbor CPU load (0\%--100\%) degrade throughput, P95 tail latency, and guest-observable \code{\%steal} under shared-core KVM oversubscription (\code{kvm\_shared})?
-  \item \textbf{RQ2 (Same-NUMA Pinning Efficacy):} To what extent does dedicated same-socket physical core pinning (\code{kvm\_pin\_same\_numa}) eliminate throughput loss and tail-latency jitter?
-  \item \textbf{RQ3 (Cross-Socket NUMA Marginal Benefit):} Does migrating noisy neighbors to an isolated remote socket with strict memory binding (\code{kvm\_pin\_cross\_numa}) yield measurable gains over same-NUMA core pinning for compute-bound workloads?
-  \item \textbf{RQ4 (KVM vs.\ Docker Cross-Paradigm Isolation):} Under identical 1-pCPU contention and equal scheduler weights, how do Docker containers compare against KVM virtual machines in baseline compute overhead, contention resilience, tail-latency amplification, and guest-side observability?
-\end{itemize}
+Prior work has examined interference between colocated applications~\cite{mars2011bubbleup} and compared the performance of virtual machines and Linux containers~\cite{felter2015updated}. Here we vary how much CPU time a neighboring workload requests and where it can run. The benchmark always executes on the same host logical CPU. We ask four questions.
 
-\section{Pilot Study and Methodology Calibration}
-Prior to provisioning hourly dual-socket bare-metal infrastructure, we validated our entire orchestration, telemetry, and statistical pipeline on a local single-socket heterogeneous testbed (Intel Core Ultra 5 135U, Ubuntu 24.04, Linux 6.8, locked to 8 homogeneous E-cores to eliminate P/E-core migration noise). Across three pilot stages---a 2-pCPU smoke test (\code{smoke\_v2\_local}), a 1-pCPU smoke test (\code{smoke\_v2\_1pcpu}), and a 45-trial statistical rehearsal (\code{rehearsal\_v2\_n3}, 45/45 trials with zero validation errors)---empirical pilot observations directly motivated four protocol refinements:
 \begin{enumerate}
-  \item \textbf{Contention Domain Calibration (2-pCPU $\rightarrow$ 1-pCPU):} In \code{smoke\_v2\_local}, sharing two physical cores among one benchmark thread and two neighbor threads produced virtually zero degradation across 0\%--75\% load (\code{kvm\_shared}: 3,927--3,958\,eps; \code{docker\_shared}: 3,960--3,990\,eps), dropping only at 100\% (2,633--2,668\,eps). Tightening the shared domain to 1 pCPU (3 runnable threads / 1 pCPU) exposed the complete 0\%--100\% degradation gradient.
-  \item \textbf{Telemetry Gap Remediation and NTP Gating:} Pilot logs revealed that \code{virsh domstats} reported \code{vcpu.0.wait = 0} even under heavy oversubscription; we therefore instrumented direct guest \code{/proc/stat} delta sampling for \code{\%steal} and added an automated NTP synchronization gate (\code{wait\_vm\_clock\_sync}) after detecting cold-boot clock skew on initial trials.
-  \item \textbf{Cgroup v2 Throttling Verification:} To rule out artificial bandwidth throttling in \code{docker\_shared}, we verified cgroup v2 parameters directly (\code{cpu.weight = 100} for both containers, \code{cpu.max = 100000/100000} and \code{200000/100000}, with \code{nr\_throttled = 0} across all contention runs).
-  \item \textbf{Rationale for Bare-Metal Xeon Migration:} The single-socket mobile testbed lacked a second NUMA node for \code{kvm\_pin\_cross\_numa}, exhibited hybrid PMU accounting asymmetries, and faced thermal limits under multi-hour saturation. Consequently, pilot data are strictly isolated from formal statistical inference and used solely for design calibration and cross-architecture replication checks.
+\item How do throughput, event latency and guest steal time change when KVM guests share one logical CPU?
+\item How much variation remains when the two guests use separate cores on the same socket?
+\item Does moving the neighbor to a second socket improve performance further?
+\item How do shared KVM and Docker compare at each load target, and what can each report about contention?
 \end{enumerate}
 
-\section{Formal Bare-Metal Experimental Design}
+\section{Pilot and experimental design}
+\subsection{Pilot}
+A pilot on an Intel Core Ultra 5 135U used efficiency cores and a shorter benchmark window (2\,s warmup and 10\,s measurement). Initial tests with two shared CPUs left room for the benchmark and a worker to execute concurrently. We narrowed the shared CPU set to one logical CPU to make the competition for execution time explicit.
+
+The 45-trial rehearsal covered shared KVM, shared Docker and same-node KVM pinning. Each of three blocks per configuration contained all five load targets. The machine had one socket, so the pilot could not test cross-socket placement. We analyze these runs separately from the Xeon trials.
+
+\subsection{Server and CPU placement}
+The formal experiment ran on one Alibaba Cloud bare-metal server (\code{ecs.ebmc6.26xlarge}) with two Intel Xeon sockets, 104 logical CPUs, two NUMA nodes and 192\,GiB of memory. The host ran Linux 6.8.0-151-generic and the KVM guests ran Linux 6.8.0-147-generic. Table~\ref{tab:topology} lists the CPU affinities.
+
 
 \begin{table*}[t]
 \centering
-\caption{Formal-v2 Experimental Matrix and Physical Core / Memory Topology (\code{ecs.ebmc6.26xlarge}, 2 NUMA Nodes).}
+\caption{Placement on the Xeon host. CPU numbers are host logical CPU IDs. QEMU emulator threads used CPUs 22--23 and monitoring processes used CPUs 24--25. The benchmark ran on node 0 throughout.}
 \label{tab:topology}
-\scriptsize
-\setlength{\tabcolsep}{4pt}
-\resizebox{\textwidth}{!}{%
-\begin{tabular}{llllll}
+\small
+\begin{tabular*}{\textwidth}{@{\extracolsep{\fill}}lllll@{}}
 \toprule
-\textbf{Group} & \textbf{Stack} & \textbf{Benchmark (1 vCPU / 1 Thr)} & \textbf{Contention (2 vCPU / 2 Wkr)} & \textbf{Host Isolation} & \textbf{Shared Hardware Domain} \\
+Configuration & Runtime & Benchmark CPU & Neighbor CPUs & Neighbor placement \\
 \midrule
-\code{kvm\_shared} & KVM/libvirt & Node 0: CPU 1 & Node 0: CPU 1 & QEMU 22--23; Mon 24--25 & Same pCPU, L1/L2/L3, NUMA 0 RAM \\
-\code{kvm\_pin\_same\_numa} & KVM/libvirt & Node 0: CPU 1 & Node 0: CPU 2, 3 & QEMU 22--23; Mon 24--25 & Same-socket LLC \& NUMA 0 RAM \\
-\code{kvm\_pin\_cross\_numa} & KVM/libvirt & Node 0: CPU 1 (RAM 0) & Node 1: CPU 27, 28 (RAM 1) & QEMU 22--23; Mon 24--25 & Host platform only (isolated pCPU/LLC/RAM) \\
-\code{docker\_shared} & Docker (cg v2) & \code{--cpuset-cpus=1 --cpus=1} & \code{--cpuset-cpus=1 --cpus=2} & Mon 24--25 & Same pCPU, L1/L2/L3, shared host EEVDF \\
+KVM shared & KVM/libvirt & 1 & 1 & Same logical CPU \\
+KVM pin (same) & KVM/libvirt & 1 & 2, 3 & Separate cores, node 0 \\
+KVM pin (cross) & KVM/libvirt & 1 & 27, 28 & Separate cores, node 1, local memory \\
+Docker shared & Docker, cgroups v2 & 1 & 1 & Same logical CPU \\
 \bottomrule
-\end{tabular}%
-}
+\end{tabular*}
 \end{table*}
 
-\subsection{Hardware Platform and Isolation Topology}
-Formal data collection executed exclusively on an Alibaba Cloud Elastic Bare-Metal instance (\code{ecs.ebmc6.26xlarge}): dual-socket homogeneous Intel Xeon architecture, 104 logical vCPUs (2 NUMA nodes), 192\,GiB RAM, host kernel \code{Linux 6.8.0-151-generic}, and KVM guest kernel \code{Linux 6.8.0-147-generic}. The host CPU frequency governor was locked to \code{performance} with \code{perf\_event\_paranoid=-1} and \code{sched\_schedstats=1}. CPU 0 (platform interrupts) and SMT sibling threads were explicitly excluded. Table~\ref{tab:topology} summarizes the four experimental groups.
+In shared KVM, one benchmark vCPU and two neighbor vCPUs were eligible to run on CPU~1. In Docker, the benchmark and neighbor containers both used the CPU set containing only CPU~1. Their respective CPU quotas were one and two CPUs. A two-CPU quota cannot expand a one-CPU affinity mask. The KVM and Docker configurations differ in how the host sees runnable work, so the comparison covers each configuration as a whole.
 
-\subsection{Workload Protocol, Randomization, and Quality Audit}
-The victim workload is single-threaded \code{sysbench 1.0.20} CPU prime calculation (\code{--cpu-max-prime=10000}, 5\,s warmup + 30\,s measurement). The noisy neighbor executes \code{stress-ng 0.17.06} (\code{--cpu 2 --cpu-method int64}) at five target duty-cycle levels (0\%, 25\%, 50\%, 75\%, 100\%) across a 65\,s contention window (10\,s pre-benchmark ramp, 35\,s overlap covering warmup + benchmark, and 20\,s post-benchmark tail), followed by a 10\,s thermal cooldown. Each group runs 10 randomized complete blocks (5 load levels per block, fixed seeds \code{20261209--20261212}), totaling 200 formal trials (wall-clock execution: 3\,h 59\,m 10\,s, \code{10:28:37--14:27:47 CST}).
+\subsection{Workload and scheduling}
+A single \code{sysbench} 1.0.20 thread performed the CPU prime-number test with an upper limit of 10,000. Each trial included a 5\,s warmup and 30\,s of measurement. We recorded completed events per second (eps) and the 95th percentile of individual event durations reported by \code{sysbench}. Each trial contributes one P95. A mean P95 therefore averages trial summaries without pooling individual events.
 
-\textbf{Audit Compliance:} All 200/200 trials exited cleanly with \code{clock\_synchronized = yes} (100\%). Across all 160 contended trials, pre-warmup contention margin averaged $10.63 \pm 0.33$\,s (min 10.20\,s) and post-benchmark tail margin averaged $19.39 \pm 0.36$\,s (min 18.61\,s), satisfying the $\ge 5.0$\,s overlap gate with 100\% compliance (\code{margin\_ok = True}). Non-parametric inference employs blocked Friedman tests~\cite{friedman1937use} with Kendall's $W$ for within-group load effects, paired Wilcoxon signed-rank tests (Holm--Bonferroni corrected~\cite{holm1979simple}) against 0\% baselines, and two-sided Mann--Whitney U tests (Holm corrected) with Cliff's $\delta$ effect sizes~\cite{cliff1993dominance} for cross-group comparisons.
+At nonzero loads, two \code{stress-ng} 0.17.06 CPU workers used the \code{int64} method. Load denotes the requested duty cycle per worker. The two workers can compete for the same CPU, so a 75\% target does not mean that the host or benchmark CPU was 75\% busy. At 0\% the workers were inactive.
 
-\section{Formal Experimental Results (200 Trials)}
+The planned 65\,s contention window allowed 10\,s before warmup, 35\,s for warmup and measurement, and 20\,s after measurement. Trials included a 10\,s cooldown. All 200 formal runs passed the clock and log checks. In the 160 runs with active neighbors, the shortest observed margins before warmup and after measurement were 10.20 and 18.61\,s, respectively.
+
+We ran the four configurations in the order shown in Table~\ref{tab:topology}. Within each configuration, we randomized the order of 0\%, 25\%, 50\%, 75\% and 100\% in each of ten blocks. This yields $4\times 5\times 10=200$ trials. Blocking pairs observations within one configuration. Since the four configurations ran sequentially, a slow change in host conditions could affect comparisons between them.
 
 \begin{figure*}[t]
-  \centering
-  \includegraphics[width=0.96\textwidth]{figures/fig1_formal_v2_main_2x2}
-  \caption{Primary bare-metal performance and telemetry outcomes across all four isolation groups on Alibaba Cloud \code{ecs.ebmc6.26xlarge} ($n=10$ trials per cell, error bars represent $\pm 1$\,SD): (a)~sysbench CPU throughput, (b)~P95 tail latency highlighting the 75\% intermittent peak, (c)~guest-observed \code{\%steal} illustrating Docker's zero-steal observability blind spot, and (d)~normalized host context switches per monitored pCPU per second.}
-  \label{fig:main2x2}
+\centering
+\includegraphics[width=\textwidth]{figures/fig1_formal_v2_main_2x2.pdf}
+\caption{Formal trials on the Xeon host. Points show means across ten blocks and bars show one sample standard deviation. The pinned curves overlap in several panels. Panel (c) includes only guests with a separate kernel. Panel (d) divides host context switches by the number of monitored logical CPUs and elapsed seconds.}
+\label{fig:main2x2}
 \end{figure*}
 
+\subsection{Analysis}
+We use the Friedman test~\cite{friedman1937use} to compare the five load targets within each configuration, reporting the asymptotic $p$-value and Kendall's $W$. A constant series provides no ranks for this test. For each configuration and outcome, paired two-sided Wilcoxon signed-rank tests compare the four nonzero targets with the baseline. We apply Holm's adjustment~\cite{holm1979simple} within each family of four.
+
+At each target, we compare configurations with two-sided Mann--Whitney tests and report Cliff's $\delta$~\cite{cliff1993dominance}. Holm adjustment covers the five targets for each pair and metric. The additional 75\% versus 100\% comparison was prompted by the observed curves. Section~\ref{sec:paired} reports this exploratory analysis separately.
+
+\section{Formal results}
 \begin{table*}[t]
 \centering
-\caption{Comprehensive Summary of Formal-v2 Bare-Metal Performance and Host Telemetry (Mean $\pm$ SD, $n = 10$ per cell). Wall-clock \code{kvm:kvm\_exit} rates are calibrated from raw \code{perf stat -a} 104-vCPU aggregated enabled time (Section~\ref{sec:validity}). Bold P95 entries mark the baseline minimum (Docker 0\%) and the 75\% intermittent tail-latency peaks.}
+\caption{Xeon results for ten trials per cell. Values are means, with sample SD where shown. CV refers to throughput. Busy and switches/s are averages over the monitored CPUs. Exits/s estimates the host total. The last column gives neighbor bogo operations/s. Docker's steal field reflects the host kernel.}
 \label{tab:summary}
 \scriptsize
 \setlength{\tabcolsep}{4.2pt}
-\begin{tabular}{lccccccccc}
+\resizebox{\textwidth}{!}{\begin{tabular}{lccccccccc}
 \toprule
-\textbf{Group} & \textbf{Load} & \textbf{Throughput (eps)} & \textbf{CV} & \textbf{P95 Lat.\ (ms)} & \textbf{Steal\%} & \textbf{Busy\%} & \textbf{CtxSw (/pCPU/s)} & \textbf{Wall VM-Exits/s*} & \textbf{Neighbor (bogo/s)} \\
+\textbf{Group} & \textbf{Load} & \textbf{Throughput (eps)} & \textbf{CV} & \textbf{P95 Lat.\ (ms)} & \textbf{Steal\%} & \textbf{Busy\%} & \textbf{Switches/s} & \textbf{Est. exits/s} & \textbf{Bogo/s} \\
 \midrule
 \multirow{5}{*}{\textbf{KVM Shared}} & 0\% & $1088.82 \pm 0.39$ & 0.04\% & $0.920 \pm 0.000$ & 0.36\% & 99.43\% & 85.4 & $3,304 \pm 93$ & --- \\
  & 25\% & $631.42 \pm 8.13$ & 1.29\% & $3.544 \pm 0.019$ & 41.54\% & 99.73\% & 1,436.0 & $6,768 \pm 91$ & 1,038.3 \\
@@ -135,54 +143,54 @@ The victim workload is single-threaded \code{sysbench 1.0.20} CPU prime calculat
 \midrule
 \multirow{5}{*}{\textbf{Docker Shared}} & 0\% & $1099.49 \pm 0.10$ & 0.01\% & $\mathbf{0.900 \pm 0.000}$ & 0.00\% & 99.62\% & 29.7 & --- & --- \\
  & 25\% & $592.67 \pm 0.25$ & 0.04\% & $2.810 \pm 0.000$ & 0.00\% & 99.82\% & 1,091.3 & --- & 1,166.6 \\
- & 50\% & $549.01 \pm 0.09$ & 0.02\% & $4.030 \pm 0.000$ & 0.00\% & 100.00\% & 847.3 & --- & 1,776.2 \\
+ & 50\% & $549.02 \pm 0.09$ & 0.02\% & $4.030 \pm 0.000$ & 0.00\% & 100.00\% & 847.3 & --- & 1,776.2 \\
  & 75\% & $548.92 \pm 0.07$ & 0.01\% & $\mathbf{4.910 \pm 0.000}$ & 0.00\% & 100.00\% & 709.0 & --- & 1,779.1 \\
  & 100\% & $549.35 \pm 0.09$ & 0.02\% & $3.992 \pm 0.323$ & 0.00\% & 100.00\% & 379.2 & --- & 1,784.9 \\
 \bottomrule
-\end{tabular}
+\end{tabular}}
 \end{table*}
 
-\subsection{Within-Group Contention Dynamics (RQ1 \& RQ2)}
-Table~\ref{tab:summary} and Figure~\ref{fig:main2x2}(a--c) confirm extreme measurement repeatability across the dual-socket bare-metal host: throughput coefficients of variation (CV) remain $\le 1.29\%$ for shared groups and 0.01\%--0.11\% for pinned groups. Under \code{kvm\_shared} (RQ1), throughput drops strictly monotonically from $1088.82 \pm 0.39$\,eps at 0\% to $543.29 \pm 1.21$\,eps at 100\% ($-50.10\%$ median reduction; Friedman $\chi^2=40.00$, $W=1.000$, $p<10^{-6}$; all paired Wilcoxon vs.\ 0\% yield $p_{\mathrm{holm}}=0.0078$). Guest \code{\%steal} rises in lockstep from 0.36\% to 50.07\% ($\chi^2=37.84$, $W=0.946$), precisely accounting for the 50\% compute-share convergence.
+\subsection{Sharing a CPU under KVM}
+As the requested duty cycle increased, throughput fell in every block (Figure~\ref{fig:main2x2} and Table~\ref{tab:summary}). Mean throughput fell from 1,088.82 to 543.29\,eps. The median paired loss at 100\% was 545.495\,eps, or 50.10\% of the baseline median of 1,088.90\,eps. The four paired throughput comparisons against baseline each gave $p_{\mathrm{Holm}}=0.0078$.
 
-Conversely, \code{kvm\_pin\_same\_numa} (RQ2) achieves complete compute and tail-latency isolation: mean throughput remains invariant between 1,092.75 and 1,093.08\,eps (Friedman $\chi^2=6.77$, $p=0.1483$, $W=0.169$; all paired Wilcoxon $p_{\mathrm{holm}}\ge 0.1094$), P95 latency stays strictly constant at $\mathbf{0.920 \pm 0.000}$\,ms across all 50 trials, and guest \code{\%steal} never exceeds 0.03\%. Against \code{kvm\_shared}, same-NUMA pinning yields maximal effect sizes across every contended load level (throughput Cliff's $\delta=-1.00$, $p_{\mathrm{holm}}=0.00091$; P95 latency $\delta=+1.00$, $p_{\mathrm{holm}}=0.00012$; Table~\ref{tab:crossgroup}).
+The guest reported a mean steal fraction of 0.36\% at baseline and 50.07\% at the highest load. The largest change occurred between 0\% and 25\%, when mean steal reached 41.54\%. The actual execution time available to the benchmark therefore changed unevenly across equally spaced targets.
 
-\subsection{Same-NUMA vs.\ Cross-NUMA Pinning (RQ3)}
-In practical SLA terms, \code{kvm\_pin\_cross\_numa} is indistinguishable from \code{kvm\_pin\_same\_numa}: all 50 trials lock P95 latency at 0.920\,ms (cross-group Cliff's $\delta=0.00$, $p_{\mathrm{holm}}=1.000$) with \code{\%steal} $\le 0.03\%$. Intriguingly, ultra-low bare-metal noise (CV $\le 0.11\%$) exposes a tiny but statistically detectable throughput deficit of $-0.04\%$ to $-0.16\%$ ($-0.43$ to $-1.71$\,eps) in \code{kvm\_pin\_cross\_numa} at 25\%--75\% load ($p_{\mathrm{holm}}=0.00091$--$0.0122$; non-significant at 100\%, $p_{\mathrm{holm}}=0.2419$). Host \code{perf} counters explain this micro-effect: host-side \code{LLC-load-misses} jump from 8.8\%--12.0\% ($\sim 2.0\text{k}$/pCPU/s) in same-NUMA to 39.1\%--47.9\% ($\sim 9.5\text{k}$/pCPU/s) in cross-NUMA because QEMU emulator threads remain pinned to Node~0 (CPU 22--23) while \code{contention-vm} executes on Node~1 (CPU 27--28), incurring cross-socket UPI coherence traffic during high-rate VM-Exits. Thus, for CPU-bound tenants whose working set fits in private L1/L2 caches, same-NUMA dedicated pinning already captures $>99.8\%$ of total achievable isolation benefit.
+\subsection{Pinning within and across sockets}
+With same-node pinning, mean throughput ranged from 1,092.75 to 1,093.08\,eps. The Friedman test did not detect a load effect ($p=0.1483$, Table~\ref{tab:friedman}). Across both pinned configurations, all 100 individual P95 readings were 0.92\,ms. The reported precision limits the differences these readings can reveal.
 
-\subsection{Cross-Paradigm Comparison: KVM vs.\ Docker (RQ4)}
-At 0\% baseline, \code{docker\_shared} attains $1099.49 \pm 0.10$\,eps (P95 0.900\,ms) versus 1,092.85--1,092.91\,eps (P95 0.920\,ms) for pinned KVM, quantifying pure hardware-assisted KVM compute overhead at merely \textbf{0.60\%} (the extra 0.37\% gap in \code{kvm\_shared} 0\% stems from 0.36\% idle-neighbor steal). However, under active contention, containerization provides \emph{no immunity} against noisy neighbors:
-\begin{itemize}
-  \item \textbf{Faster Mid-Load Throughput Collapse:} At 25\% and 50\% neighbor load, \code{docker\_shared} drops significantly lower than \code{kvm\_shared} (592.67 vs.\ 631.42\,eps, $-6.14\%$; 549.01 vs.\ 579.96\,eps, $-5.34\%$; both $p_{\mathrm{holm}}=0.00089$, $\delta=+1.00$), hitting the 50\% fair-share floor already at 50\% load whereas KVM degrades more gradually because two-level scheduling dampens low-duty-cycle guest wakeups.
-  \item \textbf{Worse High-Load Tail Latency:} At 50\% and 75\% load, Docker exhibits significantly \emph{worse} P95 latency than KVM (4.030 vs.\ 3.802\,ms; 4.910 vs.\ 4.803\,ms; $p_{\mathrm{holm}}\le 0.00011$, $\delta=-1.00$), reaching a $5.46\times$ baseline amplification at 75\% load.
-  \item \textbf{Guest-Side Observability Blind Spot:} Despite losing 50.04\% throughput and suffering $>5\times$ P95 latency inflation, Docker reports \textbf{0.00\% guest steal} across all 50 trials because containers share the host kernel without paravirtualized steal-time accounting, hindering in-guest noisy-neighbor root-cause diagnosis~\cite{lozi2016linux}.
-\end{itemize}
+With cross-node pinning, throughput varied with load ($p<10^{-4}$). At 25\%, 50\% and 75\%, the cross-node means were 0.04\% to 0.16\% below their same-node counterparts. The largest gap was 1.71\,eps at 25\%. At 100\% the adjusted comparison gave $p=0.2419$ (Table~\ref{tab:crossgroup}). The small differences give little reason to move this workload to a second socket once the workers have separate cores. We did not independently vary emulator placement or measure inter-socket traffic.
+
+\subsection{Comparing Docker and KVM}
+Without active neighbors, Docker averaged 1,099.49\,eps and same-node pinned KVM averaged 1,092.85\,eps. This 0.60\% gap includes the effects of placement and runtime configuration. It cannot isolate the cost of hardware virtualization.
+
+At 25\% and 50\%, shared Docker delivered 6.14\% and 5.34\% fewer events per second than shared KVM. The latency ordering changed with load. Docker had a lower mean P95 at 25\% (2.810 vs.\ 3.544\,ms) and a higher mean P95 at 50\% (4.030 vs.\ 3.802\,ms) and 75\% (4.910 vs.\ 4.803\,ms). At 100\% the means were 3.992 and 4.055\,ms, respectively.
+
+The steal field read 0.00\% in every Docker trial. Containers share the host kernel, so this field does not measure time a container waits while its neighbor executes. The fall in throughput despite a zero reading illustrates why the same field cannot diagnose contention in both environments.
 
 \begin{table*}[t]
 \centering
-\caption{Within-Group Load Effects via Blocked Friedman Tests ($n = 10$ Randomized Complete Blocks per Group).}
+\caption{Within-configuration Friedman tests across five targets with ten blocks. Each entry gives $\chi^2$, approximate $p$ and Kendall's $W$. Constant series are marked separately.}
 \label{tab:friedman}
 \footnotesize
 \setlength{\tabcolsep}{8pt}
-\begin{tabular}{lccc}
+\resizebox{\textwidth}{!}{\begin{tabular}{lccc}
 \toprule
-\textbf{Experiment Group} & \textbf{Throughput ($\chi^2$ / $p$ / Kendall's $W$)} & \textbf{P95 Latency ($\chi^2$ / $p$ / Kendall's $W$)} & \textbf{Guest Steal\% ($\chi^2$ / $p$ / Kendall's $W$)} \\
+\textbf{Experiment Group} & \textbf{Throughput ($\chi^2$ / $p$ / Kendall's $W$)} & \textbf{P95 Latency ($\chi^2$ / $p$ / Kendall's $W$)} & \textbf{Steal\% ($\chi^2$ / $p$ / Kendall's $W$)} \\
 \midrule
 \textbf{KVM Shared} & 40.00 / $<10^{-4}$ / 1.000 & 38.10 / $<10^{-4}$ / 0.953 & 37.84 / $<10^{-4}$ / 0.946 \\
-\textbf{KVM Pin (Same)} & 6.77 / 0.1483 / 0.169 & 0.00 / 1.0000 / 0.000 {\scriptsize(const.)} & 5.60 / 0.2311 / 0.140 \\
-\textbf{KVM Pin (Cross)} & 31.11 / $<10^{-4}$ / 0.778 & 0.00 / 1.0000 / 0.000 {\scriptsize(const.)} & 3.20 / 0.5249 / 0.080 \\
-\textbf{Docker Shared} & 38.72 / $<10^{-4}$ / 0.968 & 38.73 / $<10^{-4}$ / 0.968 & 0.00 / 1.0000 / 0.000 {\scriptsize(const.)} \\
+\textbf{KVM Pin (Same)} & 6.77 / 0.1483 / 0.169 & Constant & 5.60 / 0.2311 / 0.140 \\
+\textbf{KVM Pin (Cross)} & 31.11 / $<10^{-4}$ / 0.778 & Constant & 3.20 / 0.5249 / 0.080 \\
+\textbf{Docker Shared} & 38.72 / $<10^{-4}$ / 0.968 & 38.73 / $<10^{-4}$ / 0.968 & Constant \\
 \bottomrule
-\end{tabular}
+\end{tabular}}
 \end{table*}
-
 \begin{table*}[t]
 \centering
-\caption{Cross-Group Isolation and Paradigm Comparisons (Two-Sided Mann--Whitney U, Holm-Adjusted $p$-Value and Cliff's $\delta$). Bold entries denote $p_{\mathrm{holm}} < 0.05$.}
+\caption{Two-sided Mann--Whitney comparisons. Entries report Holm-adjusted $p$ and Cliff's $\delta$. Positive $\delta$ indicates higher values for the first configuration. Bold marks adjusted $p<0.05$.}
 \label{tab:crossgroup}
 \scriptsize
 \setlength{\tabcolsep}{4.0pt}
-\begin{tabular}{llccccc}
+\resizebox{\textwidth}{!}{\begin{tabular}{llccccc}
 \toprule
 \textbf{Comparison Pair} & \textbf{Metric} & \textbf{0\% Load} & \textbf{25\% Load} & \textbf{50\% Load} & \textbf{75\% Load} & \textbf{100\% Load} \\
 \midrule
@@ -195,41 +203,44 @@ At 0\% baseline, \code{docker\_shared} attains $1099.49 \pm 0.10$\,eps (P95 0.90
 \multirow{2}{*}{\textbf{Pin (Same) vs. Pin (Cross)}} & Throughput & 0.7623 ($\delta=-0.09$) & \textbf{0.00091} ($\delta=+1.00$) & \textbf{0.0112} ($\delta=+0.80$) & \textbf{0.0122} ($\delta=+0.77$) & 0.2419 ($\delta=+0.42$) \\
  & P95 Latency & 1.0000 ($\delta=+0.00$) & 1.0000 ($\delta=+0.00$) & 1.0000 ($\delta=+0.00$) & 1.0000 ($\delta=+0.00$) & 1.0000 ($\delta=+0.00$) \\
 \bottomrule
-\end{tabular}
+\end{tabular}}
 \end{table*}
 
-\section{Mechanism Analysis, Cross-Architecture Replication, and Validity}
+\section{Why intermediate loads matter}
+\label{sec:paired}
+\subsection{Paired differences on the Xeon host}
+Shared KVM and Docker both reached their highest mean trial P95 at 75\% among the five tested settings. To separate the size of the difference from variation between blocks, we paired the two highest targets within each block. Let $L_{b,t}$ denote the P95 reading for block $b$ and target $t$. We report the relative change in the two medians as
+\[
+100\left(\frac{\operatorname{median}_b L_{b,75}}{\operatorname{median}_b L_{b,100}}-1\right)\%.
+\]
+For shared KVM, the medians were 4.82 and 3.96\,ms, a relative increase of 21.72\%. Nine blocks had a positive difference and one had a negative difference. For Docker the medians were 4.91 and 3.89\,ms, a difference of 26.22\%. Nine blocks had a positive difference and one was tied. These percentages use medians, whereas Table~\ref{tab:summary} reports means.
+
+For inference we computed $d_b=L_{b,75}-L_{b,100}$ in integer hundredths of a millisecond, discarded zero differences and assigned midranks to equal absolute differences. The test statistic was the smaller signed-rank sum. Under the signed-rank null we enumerated all $2^{10}$ sign assignments for KVM and $2^9$ for Docker. The two-sided probabilities were $4/1024$ for KVM (statistic 1) and $2/512$ for Docker (statistic 0). Both yield $p=0.00390625$. Holm adjustment over these two contrasts gives $p=0.0078125$ each. This adjustment covers only the two reported contrasts and cannot account for selecting the peak after examining the curves.
 
 \begin{figure*}[t]
-  \centering
-  \includegraphics[width=0.96\textwidth]{figures/fig2_formal_v2_vmexits_crossarch}
-  \caption{Mechanistic telemetry and external validity: (a)~calibrated host wall-clock \code{kvm:kvm\_exit} rate across KVM groups showing the sharp 75\% intermittent peak and 100\% steady-state drop; (b)~cross-architecture replication comparing P95 tail-latency multiples (relative to 0\% baseline) on the formal bare-metal Xeon server ($n=10$) versus the local heterogeneous Core Ultra 5 E-core pilot ($n=3$).}
-  \label{fig:vmexits}
+\centering
+\includegraphics[width=\textwidth]{figures/fig2_formal_v2_vmexits_crossarch.pdf}
+\caption{Host telemetry and paired latency measurements. Panel (a) shows estimated host VM exit rates on the Xeon server (mean $\pm$ SD). Panel (b) shows one point per block. Positive values indicate higher P95 at 75\%. Identical differences are spread horizontally. The pilot used three blocks per configuration and the server used ten.}
+\label{fig:vmexits}
 \end{figure*}
 
-\subsection{Why 75\% Intermittent Contention Exceeds 100\% Saturation in Tail Latency}
-A counterintuitive and highly consistent finding is that P95 tail latency peaks at \textbf{75\% intermittent load} rather than 100\% continuous saturation. Direct paired two-sided Wilcoxon tests across the 10 blocks confirm that 75\% P95 latency significantly exceeds 100\% P95 latency in both \code{kvm\_shared} (median 4.820 vs.\ 3.960\,ms, $+21.72\%$, $W=1.0$, $p=0.0039$) and \code{docker\_shared} (median 4.910 vs.\ 3.890\,ms, $+26.22\%$, $W=0.0$, $p=0.0027$).
+\subsection{What the pilot shows}
+The pilot gave a different answer for KVM. In all three blocks the P95 was 3.02\,ms at 75\% and 3.25\,ms at 100\%. Docker's paired differences were $-2.96$, $0$ and $+3.66$\,ms (Figure~\ref{fig:vmexits}b). Its means were 4.470 and 4.237\,ms, but the median was 3.25\,ms at both targets. With same-node pinning, mean P95 moved from 0.260\,ms at baseline to 0.267\,ms at both high targets. The short pilot offers no consistent replication of the Xeon latency peak. Hardware and trial duration changed together, precluding attribution of the difference to either factor.
 
-Host kernel telemetry in Figure~\ref{fig:main2x2}(d) and Figure~\ref{fig:vmexits}(a) establishes the exact causal mechanism. To enforce a 75\% duty cycle, \code{stress-ng} continuously alternates between active compute bursts and short millisecond sleeps. Under the Linux 6.8 EEVDF scheduler~\cite{stoica1995eevdf,zijlstra2023eevdf}, freshly woken competitor tasks receive tighter virtual deadlines and repeatedly preempt the continuously running \code{sysbench} thread, stretching individual request completion times. When neighbor load reaches 100\%, sleep-wake cycling ceases and tasks settle into regular quantum rotation: host context switches collapse from $1,113 \rightarrow 379$\,/pCPU/s in \code{kvm\_shared}, from $709 \rightarrow 379$\,/pCPU/s in \code{docker\_shared}, and from $1,779 \rightarrow 12.4$\,/pCPU/s in pinned KVM groups, while wall-clock VM-Exits plunge from $15,966 \rightarrow 9,309$\,exits/s (Figure~\ref{fig:vmexits}a), allowing P95 tail latency to recover by nearly 1\,ms.
+\subsection{What the counters can explain}
+Between 75\% and 100\%, mean context switches per monitored CPU per second fell from 1,113.2 to 378.8 in shared KVM and from 709.0 to 379.2 in Docker. A worker that alternates between execution and sleep may interrupt the benchmark differently from a worker that remains runnable. The host uses the Linux fair scheduler with EEVDF~\cite{linuxeevdf}. We collected no event-level traces linking worker wakeups to benchmark descheduling, so this explanation remains a hypothesis.
 
-\subsection{Cross-Architecture Replication (External Validity)}
-Figure~\ref{fig:vmexits}(b) contrasts P95 latency multiples between the formal data-center Xeon host ($n=10$) and the mobile Core Ultra 5 E-core pilot ($n=3$). Despite differing CPU microarchitectures, clock speeds, and baseline latencies (0.90--0.92\,ms vs.\ 0.26\,ms), two structural properties replicate independently: (i)~same-NUMA core pinning holds P95 latency flat at baseline on both platforms, and (ii)~75\% intermittent load produces higher P95 amplification than 100\% saturation in Docker on both platforms ($17.19\times$ vs.\ $16.29\times$ on E-core; $5.46\times$ vs.\ $4.44\times$ on Xeon), confirming that the tail-latency inversion is an intrinsic property of Linux EEVDF scheduling rather than a platform-specific hardware artifact.
+Two observations limit a causal interpretation. First, same-node pinned KVM showed a larger drop in context switches, from 1,779.0 to 12.4, while its reported P95 stayed at 0.92\,ms. Second, the shared KVM exit rate peaked at 25\%, well below the target at which latency peaked. From 75\% to 100\%, its estimated rate fell from 6,106 to 3,947 exits/s. The much larger rates of 15,966 and 9,309 exits/s belong to the same-node pinned configuration.
 
-\subsection{Instrumentation Validity and Threats to Validity}
-\label{sec:validity}
-We identify and resolve two subtle low-level measurement pitfalls:
-\begin{enumerate}
-  \item \textbf{System-Wide \code{perf stat -a} Time-Enabled Scaling:} On a 104-vCPU host, \code{perf stat -a -e kvm:kvm\_exit} reports \code{time\_enabled} aggregated across all 104 logical CPUs ($\sim 3,690$\,s over a 35.5\,s window). Naive division yields per-host-vCPU rates (31.8--153.5\,exits/vCPU/s); multiplying by 104 recovers exact wall-clock host exit rates (3,271--15,966\,exits/s, reported in Table~\ref{tab:summary} and Figure~\ref{fig:vmexits}a).
-  \item \textbf{VMX Non-Root Cycle Masking in Host \code{perf}:} Raw \code{perf.csv} traces reveal full 3.20\,GHz cycle counts in \code{docker\_shared} (3,178--3,200\,M cycles/s) versus only 7.1--120.0\,M cycles/pCPU/s in KVM groups, because default host \code{perf stat -C} counts VMX Root (hypervisor/kernel) paths while excluding VMX Non-Root guest instructions. Consequently, host-collected KVM and Docker IPC metrics are \emph{not} directly comparable; future cross-paradigm microarchitectural IPC comparisons require guest vPMU passthrough.
-\end{enumerate}
+The system-wide \code{perf} counter for \code{kvm:kvm\_exit} aggregates enabled time across 104 logical CPUs. To estimate host exits per second, we multiply the count divided by aggregate enabled seconds by 104. This assumes similar monitoring intervals across CPUs. The resulting rate describes the host as a whole and cannot identify which guest delayed a benchmark event.
 
-\textbf{Workload Scope and Future Work:} This study isolates compute-bound contention using synthetic benchmarks (\code{sysbench} and \code{stress-ng}) with QEMU emulator threads placed on Node~0. While this cleanly isolates CPU scheduling and hypervisor mechanics, memory-bandwidth- or LLC-intensive workloads (e.g., Redis, NGINX, or LLM inference) are expected to exhibit substantially larger gains from cross-socket NUMA isolation and NUMA-local emulator pinning, forming the direct agenda for our planned \code{formal-v3} extension.
+\section{Scope and conclusion}
+The experiment measured a single-threaded CPU microbenchmark on one server. Its event latencies do not measure end-to-end service latency, and the five targets cannot locate a maximum between sampled points. A follow-up could vary the worker sleep interval at a fixed duty cycle and trace wakeups, scheduling decisions and event durations on the benchmark CPU. Repeating that design across hosts would help distinguish scheduling effects from platform variation.
 
-\section{Conclusion}
-Through 200 highly controlled bare-metal trials on dual-socket Xeon hardware, we demonstrate that: (1)~migrating from KVM to Docker containers does not resolve shared-core noisy-neighbor throughput loss ($-50\%$) or tail-latency spikes (up to $5.46\times$), while introducing a guest-side observability blind spot (\code{\%steal} $= 0\%$); (2)~same-NUMA dedicated physical core pinning completely eliminates contention and locks P95 latency to baseline at merely 0.60\% compute virtualization overhead; and (3)~75\% intermittent duty-cycle neighbors inflict significantly worse P95 tail latency than 100\% continuous saturation under Linux 6.8 EEVDF. Cloud SLA benchmarking and scheduler tuning should therefore prioritize physical core pinning for latency-critical tiers, align QEMU emulator affinity with NUMA placement, and explicitly include 50\%--75\% intermittent contention profiles rather than relying solely on 100\% saturation tests.
+For this workload, testing only idle and fully loaded neighbors would have missed the highest observed P95 in both shared configurations. Assigning the KVM workers separate cores kept the reported P95 at baseline, with no further P95 improvement from crossing sockets. Including intermediate targets and reporting event latency alongside throughput would expose both findings in a deployment test.
 
-\section*{Artifact Availability and Reproducibility}
-All orchestration scripts (\code{bootstrap\_cloud.sh}, \code{run\_formal\_v2.py}, \code{analyze\_formal\_v2.py}, \code{stats\_formal\_v2.py}), pre-registered protocol documentation (\code{docs/formal-v2-protocol.md}), randomized block schedules (seeds \code{20261209--20261212}), raw trial logs, host telemetry archives (\code{formal-v2-ebmc6-complete.tar} and \code{formal-v2-pilot-5450.tar}), and figure-generation code are publicly archived at \url{https://github.com/HaoboSu/virtualization-performance-lab} (release tag \code{v2.0-ebmc6-formal}).
+\section*{Data and code}
+The \href{https://github.com/HaoboSu/virtualization-performance-lab/tree/main/formal-v2}{project repository} contains the protocol, orchestration and analysis scripts. The \href{https://github.com/HaoboSu/virtualization-performance-lab/releases/tag/v2.0-ebmc6-formal}{\code{v2.0-ebmc6-formal} release} provides the Xeon and pilot logs. The exploratory comparison above uses the per-trial P95 values paired by run number within configuration.
 
 \bibliographystyle{unsrt}
 \bibliography{references}
